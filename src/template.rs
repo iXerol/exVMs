@@ -15,6 +15,7 @@ enum Segment {
     Literal(String),
     Id,
     Title,
+    OriginalTitle,
     Date(Vec<Item<'static>>),
     Time(Vec<Item<'static>>),
     DateTime(Vec<Item<'static>>),
@@ -96,13 +97,30 @@ impl FilenameTemplate {
         self.contains_id
     }
 
+    pub(crate) fn uses_original_title(&self) -> bool {
+        self.segments.contains(&Segment::OriginalTitle)
+    }
+
     pub fn render_stem(&self, id: i64, title: &str, recorded_at: DateTime<FixedOffset>) -> String {
+        self.render(id, title, recorded_at, true)
+    }
+
+    pub(crate) fn render(
+        &self,
+        id: i64,
+        title: &str,
+        recorded_at: DateTime<FixedOffset>,
+        strip_copy: bool,
+    ) -> String {
         let mut out = String::new();
         for segment in &self.segments {
             match segment {
                 Segment::Literal(value) => out.push_str(value),
                 Segment::Id => out.push_str(&id.to_string()),
-                Segment::Title => out.push_str(title),
+                Segment::OriginalTitle if strip_copy => {
+                    out.push_str(crate::copy_title::original(title).unwrap_or(title))
+                }
+                Segment::Title | Segment::OriginalTitle => out.push_str(title),
                 Segment::Date(items) | Segment::Time(items) | Segment::DateTime(items) => {
                     out.push_str(
                         &recorded_at
@@ -135,6 +153,7 @@ fn parse_field(content: &str) -> Result<Segment> {
     match content {
         "id" => Ok(Segment::Id),
         "title" => Ok(Segment::Title),
+        "title:deduplicated" => Ok(Segment::OriginalTitle),
         _ => parse_datetime_field(content),
     }
 }

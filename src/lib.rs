@@ -2,6 +2,7 @@
 compile_error!("exVMs currently supports macOS only.");
 
 pub mod catalog;
+mod copy_title;
 pub mod db;
 pub mod export;
 pub mod ffi;

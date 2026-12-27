@@ -142,19 +142,19 @@ pub fn plan_exports_with_template_and_grouping(
 ) -> Result<(Vec<PlannedExport>, Vec<SkippedRecording>)> {
     let selected = select_recordings(recordings, requested_ids)?;
     let mut planned = Vec::new();
+    let mut shorter_targets = Vec::new();
     let mut skipped = Vec::new();
     let mut unavailable_requested = Vec::new();
 
     for recording in selected {
         match ensure_exportable_availability(recordings_dir, recording)? {
             Availability::InRecordingsDirectory => {
-                planned.push(plan_single(
-                    recordings_dir,
-                    output_dir,
-                    recording,
-                    template,
-                    grouping,
-                )?);
+                let (item, shorter) =
+                    plan_single(recordings_dir, output_dir, recording, template, grouping)?;
+                if let Some(path) = shorter {
+                    shorter_targets.push((planned.len(), path));
+                }
+                planned.push(item);
             }
             Availability::NeedsDownload(reason) => {
                 if mode == SelectionMode::ExplicitIds {
@@ -193,6 +193,17 @@ pub fn plan_exports_with_template_and_grouping(
         return Err(ExvmsError::NoExportableRecordings);
     }
 
+    // Reserve every unmodified filename before allowing a copy to claim a
+    // shorter name. A later original wins even when the copy was selected first.
+    if !shorter_targets.is_empty() {
+        let mut reserved: HashSet<_> = planned.iter().map(|item| item.target.clone()).collect();
+        for (index, candidate) in shorter_targets {
+            if is_target_available(&candidate, &reserved) {
+                reserved.insert(candidate.clone());
+                planned[index].target = candidate;
+            }
+        }
+    }
     disambiguate_targets(&mut planned);
 
     validate_targets(&planned)?;
@@ -398,7 +409,7 @@ fn plan_single(
     recording: &Recording,
     template: &FilenameTemplate,
     grouping: ExportGrouping,
-) -> Result<PlannedExport> {
+) -> Result<(PlannedExport, Option<PathBuf>)> {
     let source = resolve_source(recordings_dir, recording)?;
     let recorded_at = time::apple_local_fixed_offset_datetime(recording.recorded_at);
     let mut target_dir = output_dir.to_path_buf();
@@ -421,16 +432,24 @@ fn plan_single(
         .extension()
         .and_then(|value| value.to_str())
         .filter(|value| !value.is_empty());
-    let rendered = template.render_stem(recording.id, &recording.title, recorded_at);
-    let filename = finalize_filename(&rendered, source_extension);
-
-    Ok(PlannedExport {
+    let target = |stem: &str| target_dir.join(finalize_filename(stem, source_extension));
+    let raw = template.render(recording.id, &recording.title, recorded_at, false);
+    let raw_target = target(&raw);
+    let shorter = template
+        .uses_original_title()
+        .then(|| {
+            let stem = template.render_stem(recording.id, &recording.title, recorded_at);
+            target(&stem)
+        })
+        .filter(|path| *path != raw_target);
+    let item = PlannedExport {
         id: recording.id,
         title: recording.title.clone(),
         source,
-        target: target_dir.join(filename),
+        target: raw_target,
         recorded_at: recording.recorded_at,
-    })
+    };
+    Ok((item, shorter))
 }
 
 fn date_directory_name(recorded_at: chrono::DateTime<chrono::FixedOffset>) -> String {
@@ -1138,6 +1157,52 @@ mod tests {
                 .join(second_date_dir)
                 .join("Two.wav")
         );
+    }
+
+    #[test]
+    fn original_title_is_opt_in_and_respects_existing_and_batch_targets() {
+        let tmp = tempfile::tempdir().unwrap();
+        let output = tmp.path().join("out");
+        std::fs::create_dir(&output).unwrap();
+        create_valid_wav(&tmp.path().join("one.wav"));
+        create_valid_wav(&tmp.path().join("two.wav"));
+        let copy = recording(1, "Live copy", "one.wav", None);
+        let original = recording(2, "Live", "two.wav", None);
+        let targets = |rows: &[Recording], format| {
+            let (planned, _) = plan_exports_with_template(
+                tmp.path(),
+                &output,
+                rows,
+                None,
+                SelectionMode::All,
+                &FilenameTemplate::parse(format).unwrap(),
+            )
+            .unwrap();
+            planned
+                .into_iter()
+                .map(|item| item.target)
+                .collect::<Vec<_>>()
+        };
+        let single = std::slice::from_ref(&copy);
+        let fmt = "{title:deduplicated}";
+        assert_eq!(targets(single, "{title}"), [output.join("Live copy.wav")]);
+        assert_eq!(targets(single, fmt), [output.join("Live.wav")]);
+        assert_eq!(
+            targets(&[copy.clone(), original.clone()], fmt),
+            [output.join("Live copy.wav"), output.join("Live.wav")]
+        );
+        assert_eq!(
+            targets(&[original, copy.clone()], fmt),
+            [output.join("Live.wav"), output.join("Live copy.wav")]
+        );
+        std::fs::write(output.join("Live.wav"), b"existing").unwrap();
+        assert_eq!(targets(single, fmt), [output.join("Live copy.wav")]);
+        assert_eq!(
+            targets(single, "{title:deduplicated}-{id}"),
+            [output.join("Live-1.wav")]
+        );
+        std::fs::write(output.join("Live copy.wav"), b"existing").unwrap();
+        assert_eq!(targets(single, fmt), [output.join("Live copy 2.wav")]);
     }
 
     #[test]

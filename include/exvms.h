@@ -102,6 +102,10 @@ typedef struct ExvmsCancelToken ExvmsCancelToken;
 
 ExvmsStoreResult exvms_discover_store(void)
     NS_SWIFT_NAME(exvmsDiscoverStore());
+// Free a non-null result with exvms_free_string.
+char *_Nullable exvms_original_title(const char *_Nonnull title)
+    NS_SWIFT_NAME(exvmsOriginalTitle(_:));
+
 ExvmsListResult exvms_list_recordings(void)
     NS_SWIFT_NAME(exvmsListRecordings());
 ExvmsExportResult exvms_export_recordings(

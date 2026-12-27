@@ -103,6 +103,27 @@ pub extern "C" fn exvms_discover_store() -> ExvmsStoreResult {
     })
 }
 
+/// Returns an owned title without a Voice Memos copy marker, or null if unchanged.
+/// # Safety
+/// A non-null title must be a valid NUL-terminated string for this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn exvms_original_title(title: *const c_char) -> *mut c_char {
+    catch_unwind(|| {
+        if title.is_null() {
+            return ptr::null_mut();
+        }
+        let title = unsafe { CStr::from_ptr(title) };
+        optional_string_to_c_string(
+            title
+                .to_str()
+                .ok()
+                .and_then(crate::copy_title::original)
+                .map(str::to_owned),
+        )
+    })
+    .unwrap_or(ptr::null_mut())
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn exvms_list_recordings() -> ExvmsListResult {
     guard_list_result(|| {
