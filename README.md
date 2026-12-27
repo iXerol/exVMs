@@ -49,7 +49,11 @@ Use a filename template:
 target/release/exvms export -o /path/to/export -n "{datetime:%Y-%m-%d %H-%M-%S} {title}"
 ```
 
-Supported template fields are `{id}`, `{title}`, `{date:FORMAT}`, `{time:FORMAT}`, and `{datetime:FORMAT}`. `FORMAT` uses `strftime` / `chrono` directives. The source file extension is appended automatically.
+Supported template fields are `{id}`, `{title}`, `{title:deduplicated}`, `{date:FORMAT}`, `{time:FORMAT}`, and `{datetime:FORMAT}`. `FORMAT` uses `strftime` / `chrono` directives. The source file extension is appended automatically.
+
+By default, exports preserve the recording title. Enable **Remove copy markers from exported filenames** in Settings, or use `-n "{title:deduplicated}"` in the CLI, to remove Voice Memos duplicate prefixes or suffixes. exVMs reads all localizations in the installed Voice Memos app, including their spaces and punctuation. If unavailable, titles stay unchanged. This matches titles alone, so a manually named recording can also match.
+
+If the shorter filename already exists in the destination folder or is taken in the same export, exVMs keeps the copy marker. If that name is taken too, normal numeric disambiguation applies. Voice Memos titles and audio are unchanged.
 
 Choose output subdirectories:
 

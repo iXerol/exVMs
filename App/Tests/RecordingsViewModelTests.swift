@@ -54,6 +54,27 @@ struct RecordingsViewModelTests {
         #expect(viewModel.rows.first?.exportedPath == FilePath(target.path))
     }
 
+    @Test(arguments: ["Live.m4a", "Live copy.m4a"])
+    func detectsCleanedAndFallbackExports(filename: String) async throws {
+        let tmp = try temporaryDirectory()
+        let source = tmp.appendingPathComponent("source.m4a")
+        let target = tmp.appendingPathComponent(filename)
+        let audio = Data("copy".utf8)
+        try audio.write(to: source)
+        try Data("other".utf8).write(to: tmp.appendingPathComponent("Live.m4a"))
+        try audio.write(to: target)
+        let client = MockExvmsClient(recordings: [
+            .fixture(id: 1, title: "Live copy", availability: .inRecordingsDirectory,
+                     sourcePath: FilePath(source.path))
+        ])
+        let viewModel = makeViewModel(client: client)
+        #expect(!viewModel.stripCopy)
+        viewModel.stripCopy = true
+        viewModel.outputDirectory = FilePath(tmp.path)
+        await viewModel.refreshAsync()
+        #expect(await waitUntil { viewModel.rows.first?.exportedPath == FilePath(target.path) })
+    }
+
     @Test
     func exportedStateRequiresHashMatch() async throws {
         let tmp = try temporaryDirectory()

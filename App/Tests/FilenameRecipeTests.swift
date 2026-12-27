@@ -54,6 +54,22 @@ struct FilenameRecipeTests {
     }
 
     @Test
+    func copyNamingIsOptionalAndPreservesActualTitle() {
+        let recipe = FilenameRecipe(parts: [.token(UUID(), .title)])
+        #expect(recipe.rustTemplate(stripCopy: false) == "{title}")
+        #expect(recipe.rustTemplate(stripCopy: true) == "{title:deduplicated}")
+        let recording = VoiceMemoRecording(
+            id: 1, title: "Copia de Live", recordedAt: 1, duration: 2, localDuration: 2,
+            isDeleted: false, databasePath: FilePath("one.m4a"), sourcePath: nil,
+            pathKind: .relative, folderName: nil, availability: .inRecordingsDirectory,
+            availabilityDetail: nil
+        )
+        let output = FilePath("/tmp/preview")
+        #expect(recipe.cleanedTarget(for: recording, outputDirectory: output, exportGrouping: .folder) == output.appending("Live.m4a"))
+        #expect(recipe.preview(for: recording, outputDirectory: output) == output.appending("Copia de Live.m4a"))
+    }
+
+    @Test
     func previewUsesDateDirectoryWhenSelected() throws {
         let recording = VoiceMemoRecording(
             id: 42,

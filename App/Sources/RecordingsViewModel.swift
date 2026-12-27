@@ -92,6 +92,7 @@ final class RecordingsViewModel {
     static let outputDirectoryDefaultsKey = "com.ixerol.exvms.output-directory"
     static let filenameRecipeDefaultsKey = "com.ixerol.exvms.filename-recipe"
     static let exportGroupingDefaultsKey = "com.ixerol.exvms.export-grouping"
+    static let stripCopyDefaultsKey = "com.ixerol.exvms.strip-copy"
     static let showDeletedDefaultsKey = "com.ixerol.exvms.show-deleted"
 
     private(set) var store: VoiceMemosStore?
@@ -124,6 +125,13 @@ final class RecordingsViewModel {
     var exportGrouping = ExvmsExportGrouping.defaultTarget {
         didSet {
             userDefaults.set(Int(exportGrouping.rawValue), forKey: Self.exportGroupingDefaultsKey)
+            invalidateExportInspections()
+            rebuildRows()
+        }
+    }
+    var stripCopy = false {
+        didSet {
+            userDefaults.set(stripCopy, forKey: Self.stripCopyDefaultsKey)
             invalidateExportInspections()
             rebuildRows()
         }
@@ -174,6 +182,7 @@ final class RecordingsViewModel {
         self.outputDirectory = Self.loadPersistedOutputDirectory(from: userDefaults)
         self.filenameRecipe = Self.loadPersistedFilenameRecipe(from: userDefaults) ?? .default
         self.exportGrouping = Self.loadPersistedExportGrouping(from: userDefaults)
+        self.stripCopy = userDefaults.bool(forKey: Self.stripCopyDefaultsKey)
         self.showDeleted = userDefaults.bool(forKey: Self.showDeletedDefaultsKey)
         configureOutputMonitor()
     }
@@ -363,7 +372,7 @@ final class RecordingsViewModel {
             lastExportSummary = try await client.exportRecordings(
                 ids: ids,
                 outputDirectory: outputDirectory,
-                template: filenameRecipe.rustTemplate,
+                template: filenameRecipe.rustTemplate(stripCopy: stripCopy),
                 exportGrouping: exportGrouping,
                 jobs: 4,
                 cancellationToken: cancellationToken
@@ -543,6 +552,7 @@ final class RecordingsViewModel {
                 continue
             }
             let generation = exportInspectionQueue.generation
+            let stripCopy = stripCopy
             let recipe = filenameRecipe
             let exportGrouping = exportGrouping
             let cache = hashCache
@@ -551,6 +561,7 @@ final class RecordingsViewModel {
                     recording: recording,
                     outputDirectory: outputDirectory,
                     filenameRecipe: recipe,
+                    stripCopy: stripCopy,
                     exportGrouping: exportGrouping,
                     hashCache: cache
                 )
@@ -614,6 +625,7 @@ final class RecordingsViewModel {
         recording: VoiceMemoRecording,
         outputDirectory: FilePath,
         filenameRecipe: FilenameRecipe,
+        stripCopy: Bool,
         exportGrouping: ExvmsExportGrouping,
         hashCache: FileHashCache
     ) -> ExportInspection {
@@ -623,6 +635,7 @@ final class RecordingsViewModel {
                 recording: recording,
                 outputDirectory: outputDirectory,
                 filenameRecipe: filenameRecipe,
+                stripCopy: stripCopy,
                 exportGrouping: exportGrouping,
                 sourceSize: sourceSize,
                 hashCache: hashCache
@@ -643,6 +656,7 @@ final class RecordingsViewModel {
         recording: VoiceMemoRecording,
         outputDirectory: FilePath?,
         filenameRecipe: FilenameRecipe,
+        stripCopy: Bool,
         exportGrouping: ExvmsExportGrouping,
         sourceSize: Int64?,
         hashCache: FileHashCache
@@ -664,7 +678,13 @@ final class RecordingsViewModel {
             return nil
         }
 
-        for candidate in exportTargetCandidates(baseTarget) {
+        var candidates = exportTargetCandidates(baseTarget)
+        if stripCopy, let cleaned = filenameRecipe.cleanedTarget(
+            for: recording, outputDirectory: outputDirectory, exportGrouping: exportGrouping
+        ), cleaned != baseTarget {
+            candidates.insert(cleaned, at: 0)
+        }
+        for candidate in candidates {
             guard FileManager.default.fileExists(atPath: candidate.string) else {
                 continue
             }

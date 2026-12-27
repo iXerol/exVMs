@@ -161,6 +161,24 @@ struct FilenameRecipe: Equatable, Codable {
         return value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "{title}" : value
     }
 
+    func rustTemplate(stripCopy: Bool) -> String {
+        stripCopy ? rustTemplate.replacingOccurrences(of: "{title}", with: "{title:deduplicated}") : rustTemplate
+    }
+
+    // Resolve the optional target for exported-file detection. Rust decides
+    // whether this name is free when it plans the entire batch.
+    func cleanedTarget(
+        for recording: VoiceMemoRecording,
+        outputDirectory: FilePath,
+        exportGrouping: ExvmsExportGrouping
+    ) -> FilePath? {
+        guard let title = exvmsOriginalTitle(recording.title) else { return nil }
+        defer { exvmsFreeString(title) }
+        var cleaned = recording
+        cleaned.title = String(cString: title)
+        return preview(for: cleaned, outputDirectory: outputDirectory, exportGrouping: exportGrouping)
+    }
+
     var accessibilityDescription: String {
         let value = parts
             .map(\.accessibilityFragment)

@@ -25,14 +25,19 @@ struct ExVMsApp: App {
 }
 
 private struct PreferencesView: View {
+    @AppStorage(RecordingsViewModel.stripCopyDefaultsKey) private var stripCopy = false
     @AppStorage(RecordingsViewModel.showDeletedDefaultsKey) private var showDeleted = false
 
     var body: some View {
         Form {
+            Toggle("preferences.strip_copy", isOn: $stripCopy)
+            Text("preferences.strip_copy_detail")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Toggle("preferences.show_deleted", isOn: $showDeleted)
         }
         .formStyle(.grouped)
-        .frame(width: 320, height: 100)
+        .frame(width: 400, height: 190)
         .padding()
     }
 }
