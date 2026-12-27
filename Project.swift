@@ -5,7 +5,7 @@ let rustBuildScript = """
 """
 
 let displayName = "exVMs"
-let version = "1.3.0"
+let version = "1.5.0"
 let buildNumber = "26072001"
 let utilityCategory = "public.app-category.utilities"
 
