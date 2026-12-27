@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @State private var viewModel: RecordingsViewModel
     @State private var sortOrder = [KeyPathComparator(\RecordingRow.recordedDate, order: .reverse)]
+    @AppStorage(RecordingsViewModel.stripCopyDefaultsKey) private var stripCopy = false
     @AppStorage(RecordingsViewModel.showDeletedDefaultsKey) private var showDeleted = false
 
     init(viewModel: RecordingsViewModel) {
@@ -27,6 +28,9 @@ struct ContentView: View {
         }
         .task {
             viewModel.checkAccessAndRefresh()
+        }
+        .onChange(of: stripCopy) { _, isEnabled in
+            viewModel.stripCopy = isEnabled
         }
         .onChange(of: showDeleted) { _, isEnabled in
             viewModel.showDeleted = isEnabled
@@ -115,7 +119,6 @@ struct ContentView: View {
                     Text(folder).tag(Optional(folder))
                 }
             }
-            .frame(width: 240)
             Text("ui.export.grouping.label")
                 .foregroundStyle(.secondary)
             Menu {
@@ -126,9 +129,7 @@ struct ContentView: View {
                 }
             } label: {
                 Text(LocalizedStringKey(viewModel.exportGrouping.localizationKey))
-                    .frame(width: 200, alignment: .leading)
             }
-            .frame(width: 220)
             Button {
                 selectAllVisibleExportableRows()
             } label: {

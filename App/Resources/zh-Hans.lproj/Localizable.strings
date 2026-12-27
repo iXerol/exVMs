@@ -10,6 +10,8 @@
 "ui.full_disk_access.title" = "需要完全磁盘访问权限";
 "ui.full_disk_access.message" = "exVMs 需要权限读取本地语音备忘录数据库。请在“系统设置”>“隐私与安全性”>“完全磁盘访问权限”中添加 exVMs，然后刷新。";
 "ui.full_disk_access.status_hint" = "授予 exVMs 完全磁盘访问权限，然后刷新。";
+"preferences.strip_copy" = "导出时移除文件名中的副本标记";
+"preferences.strip_copy_detail" = "若移除后的文件名与目标文件夹或同批导出的文件重名，则保留原文件名。";
 "preferences.show_deleted" = "显示已删除的录音";
 
 "action.show_in_finder" = "在访达中显示";
